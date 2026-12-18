@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "underwater-lite"
+version = "0.1.0"
+description = "Underwater image restoration and segmentation (coral, fish, elasmobranch) with one 1M-parameter ONNX model"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT (code); model weights: DINOv3 License, non-commercial research use (see WEIGHTS_LICENSE.md)" }
+authors = [{ name = "Tze-Hsiang Tang" }]
+keywords = ["underwater", "image restoration", "semantic segmentation", "onnx", "marine", "coral", "fish"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+dependencies = ["numpy>=1.21", "onnxruntime>=1.16", "pillow>=9.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+underwater-lite = "underwater_lite.cli:main"
+
+[project.urls]
+Source = "https://github.com/seantangth/underwater-lite"
+"Challenge solution" = "https://github.com/seantangth/EURS-MaCVi2027-APC_TDC-track2"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+underwater_lite = ["weights/*.onnx", "weights/*.md"]
