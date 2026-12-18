@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>underwater-lite: try it in your browser</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 16px; color: #1b2733; }
+  h1 { margin-bottom: 4px; }
+  .note { background: #eef5fb; border-left: 4px solid #2b7bb9; padding: 10px 14px; margin: 14px 0; font-size: 15px; line-height: 1.45; }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #4a5a6a; margin-bottom: 4px; }
+  canvas { width: 100%; height: auto; background: #f1f3f5; border-radius: 6px; }
+  #status { font-size: 15px; color: #2b7bb9; min-height: 1.4em; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin: 0 4px 0 12px; vertical-align: -1px; }
+  table { border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  td { padding: 2px 10px 2px 0; }
+  a { color: #2b7bb9; }
+</style>
+</head>
+<body>
+<h1>underwater-lite</h1>
+<div>Underwater colour restoration and segmentation (coral, fish, elasmobranch, other) with one 1M-parameter ONNX model.
+  <a href="https://github.com/seantangth/underwater-lite">Code and pip package</a></div>
+
+<div class="note">
+  <b>Runs entirely in your browser.</b> Your photo is not uploaded anywhere; the 4 MB model is downloaded once from the
+  GitHub repository and run on your device.<br>
+  <b>Works best in clear tropical water.</b> In murky green water rocks are often labelled coral, and photos without a
+  strong water cast can come out with a blue tint.<br>
+  Model weights: non-commercial research use only, under the DINOv3 License terms
+  (<a href="https://github.com/seantangth/underwater-lite/blob/main/src/underwater_lite/weights/WEIGHTS_LICENSE.md">details</a>).
+</div>
+
+<div class="controls">
+  <input type="file" id="file" accept="image/*">
+  <label>Sharpening <input type="range" id="sharpen" min="0" max="2" step="0.1" value="1"> <span id="sharpenVal">1.0</span></label>
+</div>
+<div id="status">Loading the model…</div>
+
+<div class="grid">
+  <figure><figcaption>Input</figcaption><canvas id="cIn"></canvas></figure>
+  <figure><figcaption>Restored</figcaption><canvas id="cOut"></canvas></figure>
+  <figure><figcaption>Segmentation overlay</figcaption><canvas id="cSeg"></canvas>
+    <div class="legend" id="legend"></div>
+    <table id="shares"></table>
+  </figure>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const MODEL_URL = "https://raw.githubusercontent.com/seantangth/underwater-lite/main/src/underwater_lite/weights/underwater_lite.onnx";
+const W = 1024, H = 768;
+const CLASSES = ["background", "coral", "fish", "elasmobranch", "other"];
+const PALETTE = [[0,0,0],[255,99,71],[255,215,0],[0,160,255],[154,205,50]];
+const statusEl = document.getElementById("status");
+let session = null, last = null, srcImage = null;
+
+document.getElementById("legend").innerHTML = CLASSES.slice(1).map((c, i) =>
+  `<span style="background:rgb(${PALETTE[i+1].join(",")})"></span>${c}`).join("");
+
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+
+(async () => {
+  try {
+    session = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+    statusEl.textContent = "Model ready. Choose an underwater photo.";
+  } catch (e) {
+    statusEl.textContent = "Could not load the model: " + e;
+  }
+})();
+
+document.getElementById("file").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+  srcImage = bmp;
+  draw(document.getElementById("cIn"), bmp, bmp.width, bmp.height);
+  if (!session) { statusEl.textContent = "The model is still loading, try again in a moment."; return; }
+  await runModel();
+});
+
+const sharpenEl = document.getElementById("sharpen");
+sharpenEl.addEventListener("input", () => {
+  document.getElementById("sharpenVal").textContent = Number(sharpenEl.value).toFixed(1);
+  if (last) render();
+});
+
+function draw(canvas, src, w, h, smooth = true) {
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = smooth;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, w, h);
+  return ctx;
+}
+
+async function runModel() {
+  statusEl.textContent = "Running…";
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now();
+  // Stretch to the model's 1024x768 input, as the package's default "stretch" mode does.
+  const tmp = document.createElement("canvas");
+  const px = draw(tmp, srcImage, W, H).getImageData(0, 0, W, H).data;
+  const n = W * H, x = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    x[i] = px[4*i] / 255; x[n + i] = px[4*i+1] / 255; x[2*n + i] = px[4*i+2] / 255;
+  }
+  const out = await session.run({ input: new ort.Tensor("float32", x, [1, 3, H, W]) },
+                                ["restored_base", "detail", "seg_logits"]);
+  const logits = out.seg_logits.data, mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let best = 0, bv = logits[i];
+    for (let c = 1; c < 5; c++) { const v = logits[c*n + i]; if (v > bv) { bv = v; best = c; } }
+    mask[i] = best;
+  }
+  last = { base: out.restored_base.data, detail: out.detail.data, mask, ms: performance.now() - t0 };
+  render();
+}
+
+function render() {
+  const n = W * H, k = Number(sharpenEl.value), { base, detail, mask } = last;
+  const rest = new ImageData(W, H), seg = new ImageData(W, H), counts = [0,0,0,0,0];
+  for (let i = 0; i < n; i++) {
+    const m = mask[i]; counts[m]++;
+    const a = m > 0 ? 0.45 : 0;
+    for (let c = 0; c < 3; c++) {
+      const v = Math.min(1, Math.max(0, base[c*n + i] + k * detail[i])) * 255;
+      rest.data[4*i + c] = v;
+      seg.data[4*i + c] = v * (1 - a) + PALETTE[m][c] * a;
+    }
+    rest.data[4*i + 3] = 255; seg.data[4*i + 3] = 255;
+  }
+  const w = srcImage.width, h = srcImage.height;
+  const toCanvas = (img) => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").putImageData(img, 0, 0); return c; };
+  draw(document.getElementById("cOut"), toCanvas(rest), w, h);
+  draw(document.getElementById("cSeg"), toCanvas(seg), w, h, false);
+  document.getElementById("shares").innerHTML = CLASSES.slice(1).map((c, i) =>
+    `<tr><td>${c}</td><td>${(100 * counts[i+1] / n).toFixed(1)}%</td></tr>`).join("");
+  statusEl.textContent = `Done in ${(last.ms / 1000).toFixed(1)} s on this device.`;
+}
+</script>
+</body>
+</html>
