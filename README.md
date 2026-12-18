@@ -96,7 +96,15 @@ weights):
   is softer than in the original; the mask is upscaled with nearest-neighbour.
 - It was trained on the EURS data (synthetic water degradations of real underwater scenes) and a few public datasets.
   Results on very different footage (deep-sea lighting, strong artificial light, murky harbours) are untested.
-- Five classes only; `other` covers divers, wrecks, equipment and anything not coral, fish or elasmobranch.
+- In a quick check on 13 real photos that were not in the training data, it worked best in clear tropical water:
+  fish, a stingray, a turtle and reef were labelled correctly. Two weak spots showed up:
+  - **Murky green water:** rocks are often labelled `coral`, and small animals such as starfish and scallops can be
+    labelled `fish`.
+  - **Photos without a strong water cast:** the colour correction assumes there is a cast to remove, so a neutral or
+    warm photo (for example sand in shallow water) can come out with a blue tint. Use the mask and keep your original
+    image, or skip the restored output, for such photos.
+- Five classes only; anything that is not coral, fish or elasmobranch is either `other` or background. In the check
+  above a turtle was labelled `other`, while divers and a wreck stayed background.
 - `stretch` distorts the aspect ratio of non-4:3 images on the way in (outputs are resized back); `pad` avoids that
   but gives the model fewer pixels of the image.
 
