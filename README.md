@@ -13,6 +13,8 @@ command line tool and a Python API.
 ## Install
 
 ```bash
+pip install underwater-lite
+# or the latest code from GitHub:
 pip install git+https://github.com/seantangth/underwater-lite
 ```
 
@@ -112,8 +114,8 @@ weights):
 
 - **Code:** MIT (`LICENSE`).
 - **Model weights:** non-commercial research use only, under the DINOv3 License terms. See
-  [`WEIGHTS_LICENSE.md`](src/underwater_lite/weights/WEIGHTS_LICENSE.md) for why (DINOv3 teacher; the USIS16K training
-  set is academic, non-commercial only) and [`DINOv3-LICENSE.md`](src/underwater_lite/weights/DINOv3-LICENSE.md) for
+  [`WEIGHTS_LICENSE.md`](https://github.com/seantangth/underwater-lite/blob/main/src/underwater_lite/weights/WEIGHTS_LICENSE.md) for why (DINOv3 teacher; the USIS16K training
+  set is academic, non-commercial only) and [`DINOv3-LICENSE.md`](https://github.com/seantangth/underwater-lite/blob/main/src/underwater_lite/weights/DINOv3-LICENSE.md) for
   the licence text.
 
 ## Citation
@@ -127,3 +129,7 @@ pip install -e ".[test]"
 pytest
 python tools/make_onnx.py submitted_model.onnx src/underwater_lite/weights/underwater_lite.onnx   # needs: pip install onnx
 ```
+
+`space/` holds the browser demo page (a static Hugging Face Space that runs the same ONNX file with onnxruntime-web).
+To release to PyPI, set the version in `pyproject.toml`, `src/underwater_lite/__init__.py` and `CITATION.cff`, then
+publish a GitHub release whose tag is `v` plus that version; `.github/workflows/release.yml` builds, tests and uploads it.
