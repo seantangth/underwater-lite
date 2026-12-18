@@ -16,7 +16,7 @@ command line tool and a Python API.
 pip install git+https://github.com/seantangth/underwater-lite
 ```
 
-Python 3.9 or newer. Dependencies: `numpy`, `onnxruntime`, `pillow`. The model file ships with the package.
+Python 3.10 or newer. Dependencies: `numpy`, `onnxruntime`, `pillow`. The model file ships with the package.
 
 ## Command line
 

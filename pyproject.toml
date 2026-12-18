@@ -7,7 +7,7 @@ name = "underwater-lite"
 version = "0.1.0"
 description = "Underwater image restoration and segmentation (coral, fish, elasmobranch) with one 1M-parameter ONNX model"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT (code); model weights: DINOv3 License, non-commercial research use (see WEIGHTS_LICENSE.md)" }
 authors = [{ name = "Tze-Hsiang Tang" }]
 keywords = ["underwater", "image restoration", "semantic segmentation", "onnx", "marine", "coral", "fish"]
